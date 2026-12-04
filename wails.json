@@ -1,0 +1,20 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "game_subtitle_overlay",
+  "outputfilename": "game_subtitle_overlay",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "fyxxsl",
+    "email": "53359752+fyxxsl@users.noreply.github.com"
+  },
+  "info": {
+    "companyName": "fyxxsl",
+    "productName": "game_subtitle_overlay",
+    "productVersion": "1.0.0",
+    "copyright": "Copyright © 2026",
+    "comments": "Game Subtitle Overlay - Real-time Vision Translation"
+  }
+}

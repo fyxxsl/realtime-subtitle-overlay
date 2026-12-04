@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Game Subtitle Overlay</title>
+</head>
+<body>
+<div id="app">
+    <!-- 设置面板 -->
+    <div id="setup-panel">
+        <div class="titlebar">
+            <div class="titlebar-left">
+                <span class="brand-dot"></span>
+                <span class="brand-title">游戏视觉实时字幕 · Gemini Vision</span>
+            </div>
+            <div class="titlebar-actions">
+                <button type="button" id="minBtn" class="win-btn" title="最小化">─</button>
+                <button type="button" id="closeBtn" class="win-btn danger" title="退出">✕</button>
+            </div>
+        </div>
+
+        <div class="setup-scroll">
+            <!-- API Key & 模型 -->
+            <div class="card">
+                <div class="field-group">
+                    <label class="field-label" for="apiKeyInput">Gemini API Key</label>
+                    <div class="input-row">
+                        <input type="password" id="apiKeyInput" placeholder="请输入 Gemini API Key" autocomplete="off"/>
+                        <button type="button" id="toggleKeyBtn" class="btn-secondary">显示</button>
+                    </div>
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="rememberKey" checked/>
+                        <span>记住 API Key（仅保存在本机）</span>
+                    </label>
+                </div>
+
+                <div class="field-group">
+                    <label class="field-label" for="modelSelect">视觉翻译模型</label>
+                    <select id="modelSelect"></select>
+                    <input type="text" id="customModelInput" class="hidden" placeholder="输入模型 ID，如 gemini-3.8-flash"/>
+                </div>
+            </div>
+
+            <!-- 目标游戏窗口与 ROI 框选 -->
+            <div class="card">
+                <div class="field-group">
+                    <label class="field-label" for="targetSelect">锁定游戏窗口</label>
+                    <div class="input-row">
+                        <select id="targetSelect">
+                            <option value="">正在加载窗口列表...</option>
+                        </select>
+                        <button type="button" id="refreshTargetBtn" class="btn-secondary">刷新</button>
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <div class="label-row">
+                        <span class="field-label">字幕识别区域（ROI）</span>
+                        <span class="roi-coord-badge" id="setupRoiBadge">8%, 62% · 84%×33%</span>
+                    </div>
+                    <div class="roi-toolbar">
+                        <button type="button" id="openScreenPickerBtn" class="btn-picker-launch">在游戏画面上直接框选（推荐）</button>
+                        <button type="button" id="capturePreviewBtn" class="btn-accent-sm">预览裁剪效果</button>
+                    </div>
+                    <div class="roi-toolbar">
+                        <button type="button" class="btn-preset" data-preset="3a">3A 底部字幕</button>
+                        <button type="button" class="btn-preset" data-preset="jrpg">JRPG/Gal对话框</button>
+                        <button type="button" class="btn-preset" data-preset="chat">左下聊天框</button>
+                        <button type="button" class="btn-preset" data-preset="full">全画面</button>
+                    </div>
+                    <div class="roi-stage" id="setupRoiStage">
+                        <div class="roi-placeholder" id="setupRoiPlaceholder">
+                            推荐点击「在游戏画面上直接框选」1:1 透视拉框，完成后此处会显示实际裁剪出的清晰文本区域
+                        </div>
+                        <img id="setupRoiImg" class="roi-img hidden" alt="裁剪区域高清预览" draggable="false"/>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 语种与场景模式 -->
+            <div class="card">
+                <div class="grid-2">
+                    <div class="field-group">
+                        <label class="field-label" for="sourceLang">源语言</label>
+                        <select id="sourceLang">
+                            <option value="auto">自动检测</option>
+                            <option value="日语">日本語 (日语)</option>
+                            <option value="英语">English (英语)</option>
+                            <option value="韩语">한국어 (韩语)</option>
+                            <option value="繁体中文">繁體中文</option>
+                            <option value="俄语">Русский (俄语)</option>
+                            <option value="法语">Français (法语)</option>
+                            <option value="德语">Deutsch (德语)</option>
+                            <option value="西班牙语">Español (西语)</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label" for="targetLang">目标翻译语言</label>
+                        <select id="targetLang">
+                            <option value="简体中文">简体中文</option>
+                            <option value="繁体中文">繁體中文</option>
+                            <option value="English">English</option>
+                            <option value="日本語">日本語</option>
+                            <option value="한국어">한국어</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <span class="field-label">游戏场景模式（优化防抖与持续新消息策略）</span>
+                    <div class="mode-switch mode-switch-3" role="group">
+                        <button type="button" class="mode-btn active" data-scene="dialog">JRPG / Gal 对话框</button>
+                        <button type="button" class="mode-btn" data-scene="chat">MMO 聊天框</button>
+                        <button type="button" class="mode-btn" data-scene="action3a">3A 动作背景</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 折叠进阶设置 -->
+            <details class="card advanced-card">
+                <summary class="advanced-summary">显示与进阶设置（双语 / 字号 / 透明度 / 术语表 / 代理）</summary>
+                <div class="advanced-body">
+                    <div class="switch-grid">
+                        <label class="checkbox-row">
+                            <input type="checkbox" id="bilingualToggle" checked/>
+                            <span>双语显示（原文 + 译文）</span>
+                        </label>
+                        <label class="checkbox-row">
+                            <input type="checkbox" id="fastThinkingToggle" checked/>
+                            <span>极速模式（2.5 关闭思考 / 3·4 代最低思考档）</span>
+                        </label>
+                        <label class="checkbox-row">
+                            <input type="checkbox" id="followWindowToggle" checked/>
+                            <span>跟随游戏窗口移动与最小化</span>
+                        </label>
+                        <div class="color-picker-wrap">
+                            <span>译文颜色</span>
+                            <input type="color" id="subtitleColor" value="#ffffff"/>
+                        </div>
+                    </div>
+
+                    <div class="grid-2">
+                        <div class="field-group">
+                            <div class="label-row">
+                                <span class="field-label">译文字号</span>
+                                <span class="val-badge" id="fontSizeVal">20px</span>
+                            </div>
+                            <input type="range" id="fontSizeRange" min="14" max="32" value="20"/>
+                        </div>
+                        <div class="field-group">
+                            <div class="label-row">
+                                <span class="field-label">字幕背景透明度</span>
+                                <span class="val-badge" id="bgOpacityVal">45%</span>
+                            </div>
+                            <input type="range" id="bgOpacityRange" min="0" max="85" value="45"/>
+                        </div>
+                    </div>
+
+                    <div class="grid-2">
+                        <div class="field-group">
+                            <label class="field-label" for="captureMode">画面捕获方式</label>
+                            <select id="captureMode">
+                                <option value="auto">实时区域直抓（防 DX 游戏冻帧，推荐）</option>
+                                <option value="window">窗口直抓 PrintWindow（可遮挡原字幕）</option>
+                                <option value="desktop">桌面区域 BitBlt（强制桌面像素捕获）</option>
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label class="field-label" for="proxyUrlInput">HTTP 代理（可选，默认读环境变量）</label>
+                            <input type="text" id="proxyUrlInput" placeholder="如 http://127.0.0.1:7890"/>
+                        </div>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label" for="glossaryInput">游戏名称与专有名词术语表（可选，大幅提升人名/术语准确度）</label>
+                        <textarea id="glossaryInput" rows="2" placeholder="例如：游戏《冒险岛 MapleStory》；S> -> 出售；C/O -> 当前出价；A/W -> 一口价"></textarea>
+                    </div>
+                </div>
+            </details>
+        </div>
+
+        <div class="footer-actions">
+            <button type="button" id="startButton" class="btn-primary">Start 开始实时翻译</button>
+            <button type="button" id="quitButton" class="btn-quit">退出</button>
+        </div>
+    </div>
+
+    <!-- 悬浮字幕面板 -->
+    <div id="overlay-panel" class="hidden">
+        <div class="overlay-header">
+            <div class="overlay-status-left">
+                <span id="statusDot" class="status-dot listening"></span>
+                <span id="overlayTargetTitle" class="drag-title">Game Subtitle</span>
+                <span id="latencyBadge" class="latency-badge hidden">0ms</span>
+            </div>
+            <div class="overlay-controls">
+                <button type="button" id="pauseBtn" class="ov-btn" title="暂停/恢复 (Alt+Q)">暂停</button>
+                <button type="button" id="forceBtn" class="ov-btn" title="立即识别翻译 (Alt+F)">立即译</button>
+                <button type="button" id="reselectRoiBtn" class="ov-btn" title="在游戏画面上重选区域 (Alt+R)">选区</button>
+                <button type="button" id="passthroughBtn" class="ov-btn" title="锁定位置并鼠标穿透 (Alt+T)">穿透</button>
+                <button type="button" id="stopButton" class="ov-btn stop" title="停止并返回设置">设置</button>
+            </div>
+        </div>
+
+        <div id="passthroughHint" class="passthrough-hint hidden">
+            已锁定鼠标穿透 · 按 Alt+T 解锁拖动
+        </div>
+
+        <div id="subtitleArea">
+            <div id="statusBanner" class="status-banner">正在启动视觉识别...</div>
+            <div id="subtitleLines"></div>
+        </div>
+
+        <div id="resizeHandle" class="resize-handle" title="拖拽调整字幕窗大小"></div>
+    </div>
+
+    <!-- 1:1 透明覆盖框选器（直接透视底下真实游戏画面进行拉框与8角微调） -->
+    <div id="screen-picker" class="hidden">
+        <div id="pickerTopHint" class="picker-top-hint">
+            拖拽空白处画框 · 拖动框内平移 · 拖动 8 个控制点微调边界 · Enter 确认 / Esc 取消
+        </div>
+        <div id="pickerBox" class="picker-box">
+            <div class="picker-handle nw" data-dir="nw"></div>
+            <div class="picker-handle n" data-dir="n"></div>
+            <div class="picker-handle ne" data-dir="ne"></div>
+            <div class="picker-handle e" data-dir="e"></div>
+            <div class="picker-handle se" data-dir="se"></div>
+            <div class="picker-handle s" data-dir="s"></div>
+            <div class="picker-handle sw" data-dir="sw"></div>
+            <div class="picker-handle w" data-dir="w"></div>
+        </div>
+        <div id="pickerToolbar" class="picker-toolbar">
+            <span id="pickerCoordBadge" class="roi-coord-badge">8%, 62% · 84%×33%</span>
+            <button type="button" class="btn-preset picker-preset" data-preset="3a">3A底部</button>
+            <button type="button" class="btn-preset picker-preset" data-preset="jrpg">对话框</button>
+            <button type="button" class="btn-preset picker-preset" data-preset="chat">左下聊天框</button>
+            <button type="button" class="btn-preset picker-preset" data-preset="full">全画面</button>
+            <button type="button" id="pickerCancelBtn" class="picker-btn-cancel">✕ 取消</button>
+            <button type="button" id="pickerConfirmBtn" class="picker-btn-confirm">✓ 确认选区</button>
+        </div>
+    </div>
+</div>
+<script src="./src/main.js" type="module"></script>
+</body>
+</html>
